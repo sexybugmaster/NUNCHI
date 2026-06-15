@@ -183,3 +183,45 @@
         document.head.appendChild(js);
     }
 })();
+
+/* ── 키오스크 프레임 자동 맞춤(fit) — 720×1280 을 화면에 비율 유지로 꽉 맞춘다 ──
+   CSS 의 `zoom: min(calc(100vw/720), calc(100vh/1280))` 는 일부 Chrome 에서 뷰포트 단위가
+   평가되지 않아 zoom 이 1 로 적용된다 → 1280 세로가 화면보다 커서 '세로가 잘리는' 문제.
+   여기서 실제 창 크기로 배율을 직접 계산해 숫자 zoom 으로 적용한다(숫자 zoom 은 안정 동작).
+   = "세로를 화면에 맞추고, 그 비율로 가로를 맞춘다"(9:16 유지). 리사이즈/전체화면 전환에도 갱신. */
+(function () {
+    function fitFrame() {
+        var frame = document.querySelector('.page-bg');
+        if (!frame) return;
+        // 가로(720)·세로(1280) 중 더 빡빡한 쪽에 맞춰 비율 유지(letterbox). 큰 키오스크 화면에선 1배↑ 확대도 허용.
+        // 저자세 모드는 '가로(폭)는 그대로, 세로만 640'으로 줄이는데 폭이 동일해야 하므로 zoom 은 동일하게 둔다
+        // (프레임 높이 640 은 CSS 가 처리, zoom 은 항상 폭 기준 → 일반/저자세 폭 일치).
+        var s = Math.min(window.innerWidth / 720, window.innerHeight / 1280);
+        if (s > 0 && isFinite(s)) frame.style.zoom = String(s);
+    }
+    // 저자세 토글 등에서 즉시 재계산할 수 있게 노출
+    window.__fitKioskFrame = fitFrame;
+    fitFrame();
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fitFrame);
+    }
+    window.addEventListener('resize', fitFrame);
+    window.addEventListener('orientationchange', fitFrame);
+    window.addEventListener('pageshow', fitFrame);
+})();
+
+/* ── 프레임 밀림 방지 ──────────────────────────────────────────────
+   scrollIntoView/포커스 같은 '프로그램적 스크롤'은 overflow:hidden 으로도 막히지 않아,
+   추천 카드 강조 등에서 바깥(window/문서)이 밀려 상단 UI(홈·X 버튼)가 화면 위로 잘려 나간다.
+   → 바깥이 스크롤되면 즉시 (0,0) 으로 되돌린다. 내부 스크롤 영역(메뉴그리드/대화목록/상세본문 등)은
+     각자의 컨테이너라 영향받지 않으므로 정상 동작한다. */
+(function () {
+    function lockOuter() {
+        if (window.pageYOffset || window.pageXOffset) window.scrollTo(0, 0);
+        var de = document.documentElement;
+        if (de && de.scrollTop) de.scrollTop = 0;
+        if (document.body && document.body.scrollTop) document.body.scrollTop = 0;
+    }
+    window.addEventListener('scroll', lockOuter, true);   // capture: 내부 스크롤은 두고 바깥만 리셋
+    window.addEventListener('focusin', lockOuter);
+})();
