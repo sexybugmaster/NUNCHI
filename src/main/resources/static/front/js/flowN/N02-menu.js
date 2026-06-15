@@ -519,15 +519,39 @@
     }
 
     // 옵션명과 발화가 매칭되는지 — STT 오인식/축약 고려해 느슨하게.
-    const _OPT_GENERIC = ["추가", "선택", "없음", "기본", "변경", "옵션"];
+    const _OPT_GENERIC = ["추가", "선택", "없음", "없이", "기본", "변경", "옵션", "조절", "양"];
+    // STT 표기 흔들림 정규화: 공백·괄호 제거, 곱'빼'기 ↔ 곱'배'기 등 ㅃ→ㅂ 통일
+    function _normKo(s) {
+        return (s || "").toLowerCase().replace(/\s/g, "").replace(/[()]/g, "").replace(/[빼뺴뻬]/g, "배");
+    }
     function _optNameMatches(spoken, optName) {
-        const t = (spoken || "").replace(/\s/g, "");
-        const n = (optName || "").replace(/\s/g, "");
+        const t = _normKo(spoken), n = _normKo(optName);
         if (!t || !n) return false;
         if (t.includes(n) || n.includes(t)) return true;
         const tokens = (optName || "").split(/\s+/).filter((w) => w.length >= 2 && !_OPT_GENERIC.includes(w));
-        return tokens.some((w) => t.includes(w));
+        return tokens.some((w) => t.includes(_normKo(w)));
     }
+    // 한 그룹 안에서 발화에 가장 잘 맞는 옵션을 점수로 고른다 (같은 그룹의 공유 단어로 인한 오선택 방지).
+    //   완전일치 100 · 발화가 옵션명 포함 80 · 추가/없이 의도 +60 · 구분 토큰 일치 +40
+    function _optScore(raw, optName) {
+        const t = _normKo(raw), n = _normKo(optName);
+        if (!t || !n) return 0;
+        if (t === n) return 100;
+        if (t.includes(n)) return 80;
+        let score = 0;
+        if (/(추가|넣|있게|올려|많이)/.test(raw) && /추가/.test(optName)) score += 60;
+        if (/(없이|빼|말고|제외|싫|안넣|노)/.test(raw) && /(없이|없음)/.test(optName)) score += 60;
+        (optName.split(/\s+/) || []).forEach((w) => {
+            if (w.length >= 2 && !_OPT_GENERIC.includes(w) && t.includes(_normKo(w))) score += 40;
+        });
+        return score;
+    }
+
+    // 닫기 / 메뉴로 돌아가기 의도 — 평어·구어 폭넓게. (추천·상세·옵션 모달 공통)
+    //   예: "닫아줘", "그만 볼래", "배부를거같아", "메뉴로 돌아가줘", "그냥 됐어", "다음에", "관둘래"
+    const _CLOSE_BACK_RE = /(닫아|닫기|꺼줘|꺼주|꺼\.|없애|치워|취소|그만|나가|뒤로|돌아가|돌아와|관둘|관두|관뒀|패스|됐어|됐다|됐고|배\s*부|배\s*불|생각\s*없|입맛\s*없|안\s*땡|안\s*당겨|나중에|다음에|둘러볼|더\s*볼게|필요\s*없|메뉴\s*(로|나|만|는)?\s*(가|보여|봐|돌아|와)|메뉴\s*화면|이전\s*화면)/;
+    //   거절/부정 — 이게 있으면 '선택'으로 처리하지 않고 닫는다. ("냉모밀 말고 돌아가" 등)
+    const _DECLINE_RE = /(말고|아니|아냐|싫|별로|안\s*(살|먹|할|땡|당겨|들)|안살|안먹|안할|필요\s*없|다른\s*(거|걸|메뉴|식당|걸로|거로)|다른거)/;
 
     // 확인 모달(ConfirmModal)이 떠 있으면 음성으로 예/아니요 처리 (DOM 버튼 클릭으로 위임)
     function tryConfirmVoice(text) {
@@ -549,24 +573,38 @@
     // 옵션 모달이 열려 있을 때의 음성 처리 (선택 / 바로주문 / 더담기 / 닫기) — MCP 원격조작도 동일
     function tryOptModalVoice(text) {
         if (!$optModal || $optModal.hidden || optMenuId == null) return false;
-        const t = (text || "").replace(/\s/g, "");
+        const raw = text || "";
+        const t = _normKo(raw);
         if (!t) return false;
+        // 0) 명확한 '닫기/메뉴 복귀' 의도면 옵션 해석보다 먼저 닫는다 ("메뉴로 돌아가줘", "그냥 됐어")
+        //    — '와사비 없이/빼' 같은 옵션 선택어는 _CLOSE_BACK_RE 에 없어 오작동하지 않음
+        if (_CLOSE_BACK_RE.test(raw)) { closeOptModal(); return true; }
+        // 1) 그룹마다 '가장 잘 맞는' 옵션 1개를 고른다. 한 발화에 여러 그룹 옵션을 말하면 모두 반영
+        //    (예: "곱빼기에 와사비 추가" → 면양=곱배기 + 와사비=추가 동시 선택)
+        let selectedAny = false;
         for (const g of optGroups) {
+            let best = null, bestScore = 0;
             for (const o of (g.options || [])) {
-                if (_optNameMatches(text, o.name)) {
-                    selectOpt(g.groupId, o.optionId);
-                    const btn = $optGroupsEl && $optGroupsEl.querySelector(`[data-option-id="${o.optionId}"]`);
-                    if (btn) { btn.classList.add("ai-pulse"); setTimeout(() => btn.classList.remove("ai-pulse"), 1200); }
-                    return true;
-                }
+                const s = _optScore(raw, o.name);
+                if (s > bestScore) { bestScore = s; best = o; }
+            }
+            if (best && bestScore >= 40) {
+                selectOpt(g.groupId, best.optionId);
+                const btn = $optGroupsEl && $optGroupsEl.querySelector(`[data-option-id="${best.optionId}"]`);
+                if (btn) { btn.classList.add("ai-pulse"); setTimeout(() => btn.classList.remove("ai-pulse"), 1200); }
+                selectedAny = true;
             }
         }
-        if (/(바로\s*주문|주문할|결제|주문해)/.test(text) && !/(안|말고|취소|아니|그만)/.test(text)) {
+        // 2) 주문/담기 의도 — 옵션명에 들어가는 '추가/넣어'와 겹치지 않게 특정 동사만 사용
+        if (/(바로\s*주문|주문할|주문해|결제)/.test(raw) && !/(안|말고|취소|아니|그만)/.test(raw)) {
             optModalAdd(true); return true;
         }
-        if (/(더\s*담|담아|담기|넣어|추가|이걸로)/.test(text) && !/(안|말고|취소|아니|그만)/.test(text)) {
+        if (/(더\s*담|담아|담기|담을|이걸로|이대로|그대로|주세요)/.test(raw) && !/(안|말고|취소|아니|그만)/.test(raw)) {
             optModalAdd(false); return true;
         }
+        // 3) 옵션만 말했으면 선택만 하고 종료 (사용자가 이어서 "담아줘" 하면 위에서 담김)
+        if (selectedAny) return true;
+        // 4) 닫기
         if (/(닫아|닫기|꺼|없애|치워|취소|그만|나가|뒤로|돌아가)/.test(t)) { closeOptModal(); return true; }
         return false;
     }
@@ -587,7 +625,8 @@
             showOptionsForMenu(openDetailMenuId);
             return true;
         }
-        if (/(닫아|닫기|꺼|없애|치워|취소|그만|뒤로|나가|됐|돌아가)/.test(t)) { closeDetail(); return true; }
+        // 닫기 / 메뉴로 돌아가기 — 평어·구어 포함 ("그냥 됐어", "배부를거같아", "메뉴로 돌아가줘")
+        if (_CLOSE_BACK_RE.test(text) || _CLOSE_BACK_RE.test(t)) { closeDetail(); return true; }
         return false;
     }
 
@@ -643,8 +682,8 @@
         if ($nunchiModal && !$nunchiModal.hidden) closeNunchiModal();
         const c = totalCartCount();
         if ($cartBar) {
+            // 카트바는 프레임 하단에 항상 보이므로 scrollIntoView 불필요 (window 까지 스크롤돼 프레임 밀림). 강조만.
             $cartBar.classList.add("ai-pulse");
-            try { $cartBar.scrollIntoView({ behavior: "smooth", block: "end" }); } catch (_) {}
             setTimeout(() => $cartBar.classList.remove("ai-pulse"), 2000);
         }
         showN02Toast(c ? `장바구니에 ${c}개 담겨 있어요 · 총 ${fmt(totalCartAmount())}` : "아직 장바구니가 비어 있어요");
@@ -674,6 +713,44 @@
         if (/음료/.test(t) && /(보여|화면|메뉴|탭|줘|가|이동)/.test(t) && !/(담아|담을|주문)/.test(t)) {
             const tab = document.querySelector('[data-floor="F90"]');
             if (tab) { tab.click(); showN02Toast("음료 메뉴예요"); return true; }
+        }
+        return false;
+    }
+
+    // 식당(매장) 전환 — 매장 사이드바를 음성으로. 매장명("분식당") 또는 "다른/다음 식당 보여줘".
+    function switchToStore(floorId, storeId, name) {
+        if (state.currentFloorId !== floorId || state.currentStoreId !== storeId) {
+            state.currentFloorId = floorId;
+            state.currentStoreId = storeId;
+            persistFloorStore();
+            renderFloorTabs();
+            renderStoreList();
+            renderMenuGrid();
+            if (window.NunchiSensor) window.NunchiSensor.noteStoreSwitch();
+        }
+        showN02Toast(`${name} 메뉴예요`);
+    }
+    function tryStoreVoice(text) {
+        const t = (text || "").replace(/\s/g, "");
+        if (!t) return false;
+        if (/(담아|담을|담기|주문|추가|시켜|넣어|얼마|영양|원산지|추천)/.test(t)) return false; // 주문/정보/추천 발화 제외
+        const floors = (window.MenuData && window.MenuData.data && window.MenuData.data.floors) || [];
+        // 1) 매장명 직접 매칭 (다른 층이면 층도 함께 전환)
+        for (const f of floors) {
+            for (const s of (f.stores || [])) {
+                const n = (s.name || "").replace(/\s/g, "");
+                if (n.length >= 2 && t.includes(n)) { switchToStore(f.id, s.id, s.name); return true; }
+            }
+        }
+        // 2) "다른/다음 식당 보여줘" → 현재 층의 다음 매장으로 순환
+        if (/(식당|매장)/.test(t) && /(다른|다음|바꿔|넘겨|보여|이동|가|줘)/.test(t)) {
+            const f = getFloor(state.currentFloorId);
+            if (f && Array.isArray(f.stores) && f.stores.length > 1) {
+                const i = f.stores.findIndex((s) => s.id === state.currentStoreId);
+                const next = f.stores[(i + 1) % f.stores.length];
+                switchToStore(f.id, next.id, next.name);
+                return true;
+            }
         }
         return false;
     }
@@ -815,6 +892,10 @@
                 optionIds: Array.isArray(opts.optionIds) ? opts.optionIds : [],
             });
             applyCartResponse(res);
+
+            // 추천 모달이 떠 있는 채로 메뉴가 담겼으면 자동으로 닫는다.
+            // (추천에서 고르지 않고 다른 메뉴를 주문하거나, 담은 뒤에도 모달이 남는 것 방지)
+            if ($recModal && !$recModal.hidden) closeRecommendModal(false);
 
             // 눈치 감지 — "담음" = 결정함 → 반복탐색 카운터 리셋
             if (window.NunchiSensor) window.NunchiSensor.noteCartAdd();
@@ -994,6 +1075,9 @@
 
         // 1.4) 카트 확인 / 총액 / 도움말 / 음료 이동 같은 기본 페이지 명령
         if (tryBasicVoice(text)) return;
+
+        // 1.45) 식당(매장) 전환 — "분식당 보여줘", "다른 식당 보여줘"
+        if (tryStoreVoice(text)) return;
 
         // 1.5) 메뉴 이름 + '보기'(담기 동사 없음) → AI 없이 바로 상세 오버레이 오픈 (확실한 화면 조작)
         if (tryDirectMenuView(text)) return;
@@ -1235,25 +1319,43 @@
     }
 
     function pickRecommend(menuId) {
-        closeRecommendModal(false);   // 선택 시엔 상세로 넘어가므로 사이드바 복구 안 함
-        openDetail(menuId);
+        // 추천을 고르면 '주문 흐름'으로 바로 연결 — 옵션 모달(옵션 없으면 바로 담기)로.
+        // (예전엔 상세 정보만 열려 사용자가 상세에 갇혀 카트로 못 넘어갔음)
+        closeRecommendModal(false);
+        openOptionModal(menuId);
     }
 
-    // 추천 모달 음성: 순번(첫번째/1번/왼쪽…) 또는 메뉴 이름으로 선택, 또는 닫기
+    // 추천 모달 음성: 순번(첫번째/1번/왼쪽…) · 메뉴 이름 · 긍정 평어로 선택, 또는 닫기.
     function tryRecModalVoice(text) {
         if (!$recModal || $recModal.hidden || !_recMenus.length) return false;
-        const t = (text || "").replace(/\s/g, "");
+        const raw = text || "";
+        const t = _normKo(raw);
         if (!t) return false;
-        if (/(닫아|닫기|꺼|없애|치워|취소|그만|아니|싫|나가|뒤로|됐|괜찮|돌아가)/.test(t)) { closeRecommendModal(true); return true; }
-        let idx = -1;
-        if (/(첫|하나|1번|일번|왼쪽)/.test(t)) idx = 0;
-        else if (/(두번|둘|2번|이번|가운데|중간)/.test(t)) idx = 1;
-        else if (/(세번|셋|3번|삼번|오른쪽)/.test(t)) idx = 2;
-        if (idx >= 0 && idx < _recMenus.length) { pickRecommend(_recMenus[idx].id); return true; }
-        for (const m of _recMenus) {
-            const n = (m.name || "").replace(/\s/g, "");
-            if (n.length >= 2 && t.includes(n)) { pickRecommend(m.id); return true; }
+
+        const wantsClose = _CLOSE_BACK_RE.test(raw) || _CLOSE_BACK_RE.test(t);
+        const declined   = _DECLINE_RE.test(raw) || _DECLINE_RE.test(t);
+
+        // 거절/부정("말고/아니/안 살래/다른 거")이 아닐 때만 '선택'을 시도한다.
+        if (!declined) {
+            // 1) 순번
+            let idx = -1;
+            if (/(첫|하나|1번|일번|왼쪽)/.test(t)) idx = 0;
+            else if (/(두번|둘|2번|이번|가운데|중간)/.test(t)) idx = 1;
+            else if (/(세번|셋|3번|삼번|오른쪽)/.test(t)) idx = 2;
+            if (idx >= 0 && idx < _recMenus.length) { pickRecommend(_recMenus[idx].id); return true; }
+            // 2) 메뉴 이름 포함 ("냉모밀 좋은데?", "냉모밀 괜찮네")
+            for (const m of _recMenus) {
+                const n = _normKo(m.name);
+                if (n.length >= 2 && t.includes(n)) { pickRecommend(m.id); return true; }
+            }
+            // 3) 추천이 1개뿐이면 이름 없이 긍정 평어만으로도 선택
+            if (_recMenus.length === 1 &&
+                /(좋아|좋은데|좋네|좋겠|괜찮|그걸로|그거로|그거|이걸로|이거|그래|응|콜|할게|시켜|주문|담아|먹을)/.test(t)) {
+                pickRecommend(_recMenus[0].id); return true;
+            }
         }
+        // 4) 닫기 / 메뉴로 돌아가기 — 평어·구어 포함, 거절도 닫기로 처리
+        if (wantsClose || declined) { closeRecommendModal(true); return true; }
         return false;
     }
 
@@ -1333,7 +1435,8 @@
         if (!t) {
             t = document.createElement('div');
             t.className = 'n02__toast';
-            document.body.appendChild(t);
+            // 프레임(.page-bg) 안에 — body 면 absolute 가 뷰포트 기준이 되어 프레임 밖으로 빠짐
+            (document.querySelector('.page-bg') || document.body).appendChild(t);
         }
         t.textContent = msg;
         t.classList.add('is-visible');

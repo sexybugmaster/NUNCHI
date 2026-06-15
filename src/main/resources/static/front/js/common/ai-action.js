@@ -26,6 +26,23 @@
 
     const LOG = '[AiAction]';
 
+    // 카드를 '안쪽 스크롤 컨테이너'에서만 보이게 한다. (scrollIntoView 는 window/문서까지 스크롤해
+    // 키오스크 프레임이 위로 밀리고 상단 버튼이 가려지는 문제가 있어 직접 컨테이너만 스크롤한다.)
+    function scrollInsideOnly(el) {
+        var sc = el && el.parentElement;
+        while (sc && sc !== document.body && sc !== document.documentElement) {
+            var oy = getComputedStyle(sc).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && sc.scrollHeight > sc.clientHeight + 2) {
+                var er = el.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+                var delta = (er.top + er.height / 2) - (sr.top + sr.height / 2);
+                if (Math.abs(delta) > 2) sc.scrollBy({ top: delta, behavior: 'smooth' });
+                return;
+            }
+            sc = sc.parentElement;
+        }
+        // 스크롤 가능한 조상이 없으면 아무것도 하지 않는다(프레임 밀림 방지). window 는 절대 건드리지 않음.
+    }
+
     function handleAiAction(action) {
         if (!action || !action.type) return;
         console.log(LOG, 'dispatch', action);
@@ -78,7 +95,7 @@
         const card = document.querySelector(`[data-menu="${menuId}"]`);
         if (!card) return;
         card.classList.add('ai-pulse');
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        scrollInsideOnly(card);
         setTimeout(() => card.classList.remove('ai-pulse'), 2400);
     }
 
@@ -104,7 +121,7 @@
                 const card = document.querySelector(`[data-menu="${m.menu_id}"]`);
                 if (!card) return;
                 card.classList.add('ai-pulse');
-                if (idx === 0) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (idx === 0) scrollInsideOnly(card);
                 setTimeout(() => card.classList.remove('ai-pulse'), 2400);
             }, idx * 220);
         });

@@ -8,7 +8,9 @@
     position: relative;        /* 카트 바 absolute 기준 */
     display: flex;
     flex-direction: column;
-    width: 100%;
+    /* 키오스크 프레임 폭(720) 고정. width:100% 면 넓은 데스크탑에서 화면 전체로 퍼져
+       9:16 비율이 깨진다(.page-bg 기본 width=var(--screen-width) 와 일치시킴). */
+    width: var(--screen-width);
     height: var(--screen-height);
     overflow: hidden;
 }
@@ -686,7 +688,10 @@
 
 .n02__detail-panel {
     width: var(--screen-width);
-    height: var(--screen-height);
+    /* 프레임(.n02__detail = inset:0)을 '정확히' 채운다. 고정 1280px 대신 100% 라
+       프레임 높이가 무엇이든(일반 1280 / 저자세 640) 위 짤림·아래 여백 없이 딱 맞는다. */
+    height: 100%;
+    max-height: 100%;
     background: var(--color-bg-card);
     display: flex;
     flex-direction: column;
@@ -706,6 +711,11 @@
     height: 320px;
     background:
         linear-gradient(135deg, var(--neutral-200), var(--neutral-300));
+    /* JS 가 인라인으로 background-image(사진)만 넣으므로, 사진이 잘리지 않게
+       cover+center 를 여기서 지정 (미지정 시 원본크기·좌상단 기준으로 어색하게 잘림). */
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
     flex-shrink: 0;
     overflow: hidden;
 }
@@ -1089,7 +1099,7 @@
    토스트 (매장/포장 변경 등) — QA #3
    ======================================================== */
 .n02__toast {
-    position: fixed;
+    position: absolute;   /* 프레임(.page-bg) 기준 — fixed 면 뷰포트 중앙으로 빠짐 */
     left: 50%;
     bottom: 120px;
     transform: translateX(-50%) translateY(12px);
@@ -1142,7 +1152,7 @@
    옵션 선택 모달 (담기 시) — QA #9
    ======================================================== */
 .n02-opt {
-    position: fixed;
+    position: absolute;   /* 키오스크 프레임(.page-bg) 기준 — fixed 면 뷰포트로 빠져 전체 폭이 됨 */
     inset: 0;
     z-index: 1100;
     display: flex;
@@ -1353,7 +1363,7 @@
 
 /* ── 눈치 추천 모달 (망설임 감지 시 추천 메뉴 제안) ───────────────────── */
 .n02-nunchi {
-    position: fixed;
+    position: absolute;   /* 키오스크 프레임(.page-bg) 기준 — fixed 면 뷰포트로 빠져 전체 폭이 됨 */
     inset: 0;
     z-index: 1200;
     display: flex;
@@ -1497,7 +1507,7 @@
 
 /* ── AI 추천 모달 (음성 추천 시 가운데 표시 · 이유 라벨 + 메뉴 3개) ──────── */
 .n02-rec {
-    position: fixed;
+    position: absolute;   /* 키오스크 프레임(.page-bg) 기준 — fixed 면 뷰포트로 빠져 전체 폭이 됨 */
     inset: 0;
     z-index: 1300;
     display: flex;
