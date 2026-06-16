@@ -13,7 +13,7 @@
 | 조효동 | 이현노 | 임호영 | 임현우 |
 |:------:|:------:|:------:|:------:|
 | <img src="https://github.com/hyodongg.png" alt="효동" width="150"> | <img src="https://github.com/leehyunro123.png" alt="현노" width="150"> | <img src="https://github.com/user-attachments/assets/8364b797-411e-409c-bbcf-8252edcee649" alt="호영" width="150"> | <img src="https://github.com/user-attachments/assets/38a337c7-6881-4e92-a918-a740acc21b20" alt="현우" width="150"> |
-| BE / AI | FE / 결제 / HW연동 | Infra / VISION / ADMIN | FE / PM |
+| BE / AI | FE / PD | Infra / VISION/ ADMIN | FE/PM |
 | [GitHub](https://github.com/hyodongg) | [GitHub](https://github.com/leehyunro123) | [GitHub](https://github.com/sexybugmaster) | [GitHub](https://github.com/pyeree) |
 
 <br/>
@@ -154,7 +154,7 @@ Python 비전 서버는 WebSocket(`ws://127.0.0.1:8765`)으로 브라우저와 �
 | 조효동 | <img src="https://github.com/hyodongg.png" alt="효동" width="100"> | <ul><li>Spring Boot & FastAPI 백엔드/AI 서버 설계·개발</li><li>메뉴 조회·추천·주문·결제 API 구현</li><li>LangGraph 주문 에이전트 & MCP Tool/서버(Smithery) 구현</li><li>MCP 서버 Smithery 배포</li><li>CI/CD 설정 및 서버 관리 (GitHub Actions, Discord 웹훅)</li></ul> |
 | 임현우 | <img src="https://github.com/user-attachments/assets/38a337c7-6881-4e92-a918-a740acc21b20" alt="임현우" width="100"> | <ul><li>기획 및 디자인 시스템 구축</li><li>AI 아바타 제작 및 플로우 구현</li><li>아바타 모드 UI 구현</li><li>프론트 통합 및 SSE 클라이언트 구축</li></ul> |
 | 임호영 | <img src="https://github.com/user-attachments/assets/8364b797-411e-409c-bbcf-8252edcee649" alt="호영" width="100"> | <ul><li>AWS EC2 및 Docker Compose 기반 서비스 배포·운영 환경 구축</li><li>Spring Boot, FastAPI, PostgreSQL, Redis, Nginx 기반 서버 아키텍처 구성</li><li>GitHub Actions CI/CD 및 Prometheus·Grafana 기반 모니터링 체계 구축</li><li>관리자 주문 조회 기능 개발, API 성능 분석 및 시선 입력 보조 기능 연동 검토</li></ul> |
-| 이현노 | <img src="https://github.com/leehyunro123.png" alt="현노" width="100"> | <ul><li>일반 모드 키오스크 UI 및 <b>음성 원격조작 주문 플로우</b> 개발 — STT 연동, quick-action·AI action dispatcher 로 「메뉴 탐색 → 상세 → 옵션 모달 → 담기」 화면 자동 제어</li><li><b>AI 추천 모달 · 눈치(망설임) 추천 모달</b> 프론트 구현 — 음성/터치 선택, 추천 사유 라벨, 대화 사이드바 연동</li><li><b>결제 플로우(flowP) 전 화면</b> 구현 — 주문 요약·결제수단·카드결제·완료·실패·카카오페이 바코드, 백엔드/장바구니 서버 연동</li><li><b>실 카드 단말기(IC·마그네틱) 하드웨어 연동</b> 및 영수증·번호표 출력 에이전트 연결</li><li><b>저자세(배리어프리) 모드</b> 구현 — 화면 하단 절반 UI, 모달 겹침·토글 처리</li><li>홈 추천 슬라이드·AI 추천 라벨링, 메뉴 데이터 시드(2·3층 매장·영업시간), 1~3차 QA 대응</li></ul> |
+| 이현노 | <img src="https://github.com/leehyunro123.png" alt="현노" width="100"> | <ul><li>일반 모드 키오스크 UI 및 음성 주문 플로우 개발 </li><li>AI 추천 모달 및 눈치 추천 모달 프론트 구현</li><li>결제 플로우 전 화면 구현 및 백엔드, 장바구니 서버 연동</li><li>실 카드 단말기 하드웨어 연동, 영수증, 번호표 출력 연결</li><li>저자세 모드 구현</li></ul> |
 
 <br/>
 <br/>

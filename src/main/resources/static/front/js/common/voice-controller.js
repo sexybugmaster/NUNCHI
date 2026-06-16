@@ -46,9 +46,9 @@
         if (_stylesInjected) return;
         _stylesInjected = true;
         const css =
-'.vc-chat-dim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .2s;z-index:900;}' +
+'.vc-chat-dim{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .2s;z-index:900;}' +
 '.vc-chat-dim.is-open{opacity:1;visibility:visible;}' +
-'.vc-chat{position:fixed;top:0;right:0;height:100%;width:380px;max-width:86vw;background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(100%);transition:transform .25s;z-index:901;display:flex;flex-direction:column;}' +
+'.vc-chat{position:absolute;top:0;right:0;height:100%;width:380px;max-width:86%;background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(100%);transition:transform .25s;z-index:901;display:flex;flex-direction:column;}' +
 '.vc-chat.is-open{transform:translateX(0);}' +
 '.vc-chat__head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid #eee;}' +
 '.vc-chat__title{font-size:16px;font-weight:800;color:#222;}' +
@@ -80,8 +80,10 @@
             '<div class="vc-chat__body"></div>';
         _panelEl.querySelector('.vc-chat__close').addEventListener('click', _closeChat);
 
-        document.body.appendChild(_dimEl);
-        document.body.appendChild(_panelEl);
+        // 키오스크 프레임(.page-bg) 안에 — body 면 absolute 가 뷰포트 기준이 되어 프레임 밖으로 빠짐
+        var _frame = document.querySelector('.page-bg') || document.body;
+        _frame.appendChild(_dimEl);
+        _frame.appendChild(_panelEl);
         _renderTranscript();
     }
 

@@ -36,6 +36,8 @@
             var label = btn.querySelector('.lpost-toggle__label');
             if (label) label.textContent = on ? '일반 화면' : '저자세 모드';
         }
+        // 저자세 배율(×0.7)을 프레임에 즉시 반영 — 통째로 축소돼 화면 하단으로 내려간다
+        if (window.__fitKioskFrame) window.__fitKioskFrame();
     }
 
     function toggle() {
@@ -56,7 +58,11 @@
             '<span class="lpost-toggle__icon" aria-hidden="true">&#9855;</span>' +
             '<span class="lpost-toggle__label">저자세 모드</span>';
         b.addEventListener('click', toggle);
-        document.body.appendChild(b);
+        // 720×1280 키오스크 프레임(.page-bg) 안에 넣는다. body 에 붙이면 position:fixed 가
+        // 뷰포트 기준이 되어 중앙 프레임 밖(레터박스)으로 빠진다. 프레임 안에 두면
+        // 프레임 기준 우하단에 붙고 zoom 스케일도 함께 받는다.
+        var frame = document.querySelector('.page-bg') || document.body;
+        frame.appendChild(b);
     }
 
     // 아바타 화면(/avatar)에선 저자세 토글/적용을 하지 않는다 (전체화면 아바타 UI 방해)

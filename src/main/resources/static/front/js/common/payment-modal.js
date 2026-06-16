@@ -407,7 +407,9 @@
         close();
         _opts = opts;
         _root = _shell(opts.method);
-        document.body.appendChild(_root);
+        // 키오스크 프레임(.page-bg) 안에 넣어야 9:16 프레임 기준으로 뜬다(zoom 스케일 적용).
+        // body 에 붙이면 absolute 가 뷰포트 기준이 되어 전체 폭으로 퍼짐.
+        (document.querySelector('.page-bg') || document.body).appendChild(_root);
         if (opts.autoStart) _runApprove();   // 확인 단계 건너뛰고 바로 "카드를 넣어주세요"
         else _renderConfirm();
         requestAnimationFrame(() => _root && _root.classList.add('is-open'));

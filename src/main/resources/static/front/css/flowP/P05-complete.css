@@ -344,7 +344,7 @@
    출력 선택 모달 (영수증 / 번호표) — QA #2
    ======================================================== */
 .p05-output {
-    position: fixed;
+    position: absolute;   /* 키오스크 프레임(.page-bg) 기준 — fixed 면 뷰포트로 빠져 전체 폭이 됨 */
     inset: 0;
     z-index: 1000;
     display: flex;
